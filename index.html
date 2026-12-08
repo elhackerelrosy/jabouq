@@ -154,7 +154,6 @@ hr {
 
 <div class="container">
 
-<!-- الصفحة الرئيسية -->
 <section id="home" class="screen active">
 
     <h1 class="glow" dir="ltr">
@@ -177,8 +176,6 @@ hr {
 
 </section>
 
-
-<!-- السؤال الأول -->
 <section id="investigation" class="screen">
 
     <p class="small">ملف التحقيق رقم 001</p>
@@ -196,8 +193,6 @@ hr {
 
 </section>
 
-
-<!-- نتيجة الاختيار -->
 <section id="result" class="screen">
 
     <p class="small">تم تسجيل اختيارك</p>
@@ -216,8 +211,6 @@ hr {
 
 </section>
 
-
-<!-- سؤال جانبي -->
 <section id="sideQuestion" class="screen">
 
     <p class="small">اختبار أمني إضافي</p>
@@ -246,8 +239,6 @@ hr {
 
 </section>
 
-
-<!-- السؤال الثاني -->
 <section id="reason" class="screen">
 
     <p class="small">ملف التحقيق رقم 002</p>
@@ -267,49 +258,7 @@ hr {
         0 / 50
     </div>
 
-    <button class="primary" onclick="async function submitReason() {
-    const reason = document.getElementById("reasonText").value.trim();
-    const error = document.getElementById("error");
-
-    if (!reason) {
-        error.textContent = "يرجى كتابة سبب قبل الإرسال.";
-        return;
-    }
-
-    if (localStorage.getItem("jabouq_submitted")) {
-        error.textContent = "لقد أرسلت إجابتك مسبقاً.";
-        return;
-    }
-
-    error.textContent = "جارٍ إرسال إجابتك...";
-
-    try {
-        const response = await fetch(
-            SUPABASE_URL + "/rest/v1/submissions",
-            {
-                method: "POST",
-                headers: {
-                    "apikey": SUPABASE_KEY,
-                    "Authorization": "Bearer " + SUPABASE_KEY,
-                    "Content-Type": "application/json",
-                    "Prefer": "return=minimal"
-                },
-                body: JSON.stringify({
-                    suspect: selected.name,
-                    reason: reason
-                })
-            }
-        );
-
-        if (!response.ok) throw new Error();
-
-        localStorage.setItem("jabouq_submitted", "true");
-        showScreen("ending");
-
-    } catch (e) {
-        error.textContent = "فشل الإرسال. حاول مرة أخرى.";
-    }
-}">
+    <button class="primary" onclick="submitReason()">
         إرسال التحليل
     </button>
 
@@ -321,15 +270,13 @@ hr {
 
 </section>
 
-
-<!-- النهاية -->
 <section id="ending" class="screen">
 
     <h1 class="glow">تم إكمال التجربة</h1>
 
     <p>
         لقد انتهى التحقيق بنجاح.
-        تم تسجيل بياناتك في النظام المحلي.
+        تم تسجيل بياناتك في النظام.
     </p>
 
     <hr>
@@ -347,8 +294,11 @@ hr {
 
 </div>
 
-
 <script>
+
+// إعدادات Supabase
+const SUPABASE_URL = "https://otkaizehwchspmkaestn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_sJaDblMJSm4upF3dhzydQw_1PhBwDkt";
 
 // أسماء المشتبه بهم وكلماتهم السرية
 
@@ -370,7 +320,7 @@ const reactions = [
     "هذا الاختيار سيبقى في السجلات."
 ];
 
-// تلميحات غير مباشرة ومتنوعة
+// التلميحات
 
 const hints = [
     "أحد المشتبه بهم قد لا يكون كما يبدو.",
@@ -385,7 +335,6 @@ const hints = [
 let usedHints = [];
 let selected = null;
 
-
 // التنقل بين الصفحات
 
 function showScreen(id) {
@@ -396,7 +345,6 @@ function showScreen(id) {
     document.getElementById(id).classList.add("active");
 }
 
-
 // إنشاء الأسماء
 
 function createPlayers() {
@@ -406,9 +354,7 @@ function createPlayers() {
         const btn = document.createElement("button");
         btn.className = "option";
         btn.textContent = person.name;
-
         btn.onclick = () => choosePerson(person);
-
         box.appendChild(btn);
     });
 }
@@ -428,8 +374,7 @@ function choosePerson(person) {
     showScreen("result");
 }
 
-
-// التلميحات: لا تتكرر حتى تظهر جميعها
+// التلميحات
 
 function showHint() {
     if (usedHints.length === hints.length) {
@@ -451,7 +396,6 @@ function showHint() {
         hints[index] + '</div>';
 }
 
-
 // السؤال الجانبي
 
 function sideAnswer(answer) {
@@ -469,7 +413,6 @@ function sideAnswer(answer) {
         'الانتقال إلى السؤال الأخير</button>';
 }
 
-
 // عداد الأحرف
 
 function updateCounter() {
@@ -483,17 +426,20 @@ function updateCounter() {
         text.value.length + " / 50";
 }
 
+// إرسال الإجابة إلى Supabase
 
-// إرسال الإجابة
-
-function submitReason() {
+async function submitReason() {
     const reason = document.getElementById("reasonText").value.trim();
-
     const error = document.getElementById("error");
 
     if (!reason) {
         error.textContent = "يرجى كتابة سبب قبل الإرسال.";
         error.style.color = "#ff7777";
+        return;
+    }
+
+    if (!selected) {
+        error.textContent = "حدث خطأ في اختيار المشتبه به.";
         return;
     }
 
@@ -503,30 +449,47 @@ function submitReason() {
         return;
     }
 
-    // حفظ محلي على الجهاز فقط
-    const entry = {
-        suspect: selected.name,
-        reason: reason,
-        date: new Date().toISOString()
-    };
+    error.textContent = "جارٍ إرسال إجابتك...";
+    error.style.color = "#38bdf8";
 
-    localStorage.setItem(
-        "jabouq_answer",
-        JSON.stringify(entry)
-    );
+    try {
+        const response = await fetch(
+            SUPABASE_URL + "/rest/v1/submissions",
+            {
+                method: "POST",
+                headers: {
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": "Bearer " + SUPABASE_KEY,
+                    "Content-Type": "application/json",
+                    "Prefer": "return=minimal"
+                },
+                body: JSON.stringify({
+                    suspect: selected.name,
+                    reason: reason
+                })
+            }
+        );
 
-    localStorage.setItem("jabouq_submitted", "true");
+        if (!response.ok) {
+            const details = await response.text();
+            throw new Error(details);
+        }
 
-    showScreen("ending");
+        localStorage.setItem("jabouq_submitted", "true");
+        showScreen("ending");
+
+    } catch (e) {
+        error.textContent = "فشل الإرسال. حاول مرة أخرى.";
+        error.style.color = "#ff7777";
+        console.error(e);
+    }
 }
-
 
 // تشغيل الموقع
 
 createPlayers();
 
 </script>
-const SUPABASE_URL = "https://otkaizehwchspmkaestn.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_publishable_sJaDblMJSm4upF3dhzydQw_1PhBwDkt";
+
 </body>
 </html>
